@@ -1334,9 +1334,8 @@
       h += '<h3 class="h">Nuova azione</h3>';
       if (key) h += '<div class="stk-search"><input type="search" id="stkQ" placeholder="Nome o ticker, per esempio Apple" autocomplete="off" enterkeyhint="search" aria-label="Cerca un\'azione"><button type="button" class="btn small" data-w="stk-search">Cerca</button></div><div id="stkRes" class="stk-res" aria-live="polite"></div>';
       else h += '<p>Per il prezzo in tempo reale serve la chiave gratuita di Finnhub: <button type="button" class="linkbtn" data-w="setup-stocks">aggiungila in Impostazioni</button>. Senza, scrivi tu ticker e nome e poi il prezzo a mano.</p>';
-      h += '<div class="stk-grid3 stk-id"><label class="field-l" for="stkSym">Ticker<input type="text" id="stkSym" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AAPL"></label>' +
-        '<label class="field-l" for="stkName">Nome<input type="text" id="stkName" autocomplete="off" placeholder="Apple"></label>' +
-        '<label class="field-l" for="stkCur">Quotata in<select class="field" id="stkCur"><option value="USD">$</option><option value="EUR">€</option></select></label></div>' +
+      h += '<div class="stk-grid3 stk-two"><label class="field-l" for="stkSym">Ticker<input type="text" id="stkSym" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AAPL"></label>' +
+        '<label class="field-l" for="stkName">Nome<input type="text" id="stkName" autocomplete="off" placeholder="Apple"></label></div>' +
         '<p class="rule-sub">Primo acquisto</p>';
     } else {
       var all = D.st, S = all.filter(function (x) { return x.id === f.id; })[0] || all[0];
@@ -1428,7 +1427,8 @@
     if (f.mode === "new") {
       var sym = val("stkSym").toUpperCase().replace(/\s+/g, "");
       if (!sym) return fail("Scrivi il ticker dell'azione, per esempio AAPL.");
-      var cur = val("stkCur") === "EUR" ? "EUR" : "USD", same = list.filter(function (x) { return x.sym === sym; })[0];
+      // American tickers (no dot) are priced in dollars by Finnhub; the others get a price in euros typed by hand
+      var cur = PF.usTicker(sym) ? "USD" : "EUR", same = list.filter(function (x) { return x.sym === sym; })[0];
       name = val("stkName") || sym;
       if (same) { same = Object.assign({}, same, { buys: (same.buys || []).concat([buy]) }); list = list.map(function (x) { return x.id === same.id ? same : x; }); name = same.name; }
       else list.push({ id: stkId("s"), sym: sym, name: name, cur: cur, buys: [buy], added: now });
@@ -1465,7 +1465,7 @@
     else if (cmd === "stk-search") stkSearch();
     else if (cmd === "stk-pick") {
       var x = (STK.results || [])[+p[1]]; if (!x) return;
-      $("stkSym").value = x.sym; $("stkName").value = niceName(x.name); $("stkCur").value = x.us ? "USD" : $("stkCur").value;
+      $("stkSym").value = x.sym; $("stkName").value = niceName(x.name);
       document.querySelectorAll(".stk-hit").forEach(function (h) { h.setAttribute("aria-pressed", String(h === b)); });
       $("stkQty").focus();
     }

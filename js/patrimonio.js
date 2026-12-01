@@ -304,9 +304,12 @@ var PF = (function () {
   /* Shares held, average price paid (when the purchases have it), value and gain.
      Each purchase keeps the currency its price was typed in (pcur; without it, the stock's own currency).
      What was paid is counted in euros: a price typed in euros stays exact, one in dollars goes through today's exchange rate. */
+  function usTicker(sym) { return !!sym && String(sym).indexOf(".") < 0; }
   function stocks(list, cache, eurUsd) {
     return (list || []).map(function (s) {
-      var cur = String(s.cur || "USD").toUpperCase();
+      // Finnhub's free plan covers only US stocks (tickers without a dot) and gives their price in dollars,
+      // whatever currency was picked when the stock was added; the others keep their own currency for the price typed by hand
+      var cur = usTicker(s.sym) ? "USD" : String(s.cur || "EUR").toUpperCase();
       var toEur = function (p, c) { return c === "EUR" ? p : c === "USD" && eurUsd ? p / eurUsd : null; };
       var fromEur = function (p, c) { return c === "EUR" ? p : c === "USD" && eurUsd ? p * eurUsd : null; };
       var buys = (s.buys || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : String(a.at || "") < String(b.at || "") ? -1 : 1; });
@@ -355,5 +358,5 @@ var PF = (function () {
   return { valid: valid, parse: parse, cached: cached, cache: cache, cachedPrices: cachedPrices, fetchPrices: fetchPrices, compute: compute, ids: ids,
     withManual: withManual, cleanSym: cleanSym, KNOWN: KNOWN, banks: banks, etfs: etfs, accountSource: accountSource,
     fiatSpots: fiatSpots, splitBank: splitBank, fiatEur: fiatEur,
-    stockCache: stockCache, fetchStocks: fetchStocks, searchStocks: searchStocks, stocks: stocks, stockSpent: stockSpent };
+    stockCache: stockCache, fetchStocks: fetchStocks, searchStocks: searchStocks, stocks: stocks, stockSpent: stockSpent, usTicker: usTicker };
 })();
