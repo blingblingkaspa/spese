@@ -301,29 +301,41 @@ var PF = (function () {
       return out.slice(0, 8).map(function (x) { return { sym: x.symbol, name: x.description || x.symbol, us: x.symbol.indexOf(".") < 0 }; });
     });
   }
-  /* Shares held, average price paid (when the purchases have it), value and gain in the stock's currency and in euros */
+  /* Shares held, average price paid (when the purchases have it), value and gain.
+     Each purchase keeps the currency its price was typed in (pcur; without it, the stock's own currency).
+     What was paid is counted in euros: a price typed in euros stays exact, one in dollars goes through today's exchange rate. */
   function stocks(list, cache, eurUsd) {
     return (list || []).map(function (s) {
+      var cur = String(s.cur || "USD").toUpperCase();
+      var toEur = function (p, c) { return c === "EUR" ? p : c === "USD" && eurUsd ? p / eurUsd : null; };
+      var fromEur = function (p, c) { return c === "EUR" ? p : c === "USD" && eurUsd ? p * eurUsd : null; };
       var buys = (s.buys || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : String(a.at || "") < String(b.at || "") ? -1 : 1; });
-      var held = 0, cost = 0, known = true;
+      var held = 0, costEur = 0, known = true, curs = {};
       buys.forEach(function (b) {
-        var q = +b.qty || 0, pr = +b.price;
-        if (q > 0) { held += q; if (pr > 0) cost += q * pr; else known = false; }
-        else if (q < 0) { if (held > 0) cost -= cost / held * Math.min(held, -q); held += q; }
+        var q = +b.qty || 0, pr = +b.price, pc = String(b.pcur || cur).toUpperCase();
+        if (q > 0) {
+          held += q;
+          var pe = pr > 0 ? toEur(pr, pc) : null;
+          if (pe !== null) { costEur += q * pe; curs[pc] = 1; } else known = false;
+        } else if (q < 0) { if (held > 0) costEur -= costEur / held * Math.min(held, -q); held += q; }
       });
-      held = Math.round(held * 1e6) / 1e6; if (held <= 0) { held = Math.max(0, held); cost = 0; }
+      held = Math.round(held * 1e6) / 1e6; if (held <= 0) { held = Math.max(0, held); costEur = 0; }
       var live = (cache || {})[s.sym] || null, man = s.manual && +s.manual.p > 0 ? s.manual : null;
       var useLive = live && live.p > 0 && !live.err && (!man || String(live.at) >= String(man.at));
-      var price = useLive ? live.p : man ? +man.p : null, cur = String(s.cur || "USD").toUpperCase();
+      var price = useLive ? live.p : man ? +man.p : null;
       var fx = cur === "EUR" ? 1 : cur === "USD" && eurUsd ? 1 / eurUsd : null;
-      var avg = known && held > 0 && cost > 0 ? cost / held : null;
-      var priceEur = price !== null && fx !== null ? price * fx : null;
+      var avgEur = known && held > 0 && costEur > 0 ? costEur / held : null;
+      // the average shown in the currency the prices were typed in (euros when they were mixed)
+      var paidCur = Object.keys(curs).length === 1 ? Object.keys(curs)[0] : "EUR";
+      var priceEur = price !== null && fx !== null ? price * fx : null, value = priceEur !== null ? held * priceEur : 0;
       return { id: s.id, sym: s.sym, name: s.name || s.sym, cur: cur, qty: held, buys: buys, price: price, priceEur: priceEur,
         live: useLive, priceAt: useLive ? (live.t || live.at) : man ? man.at : null, dp: useLive ? live.dp : null,
         dayEur: useLive && live.d !== null && fx !== null ? live.d * held * fx : null,
-        err: live && live.err && !useLive ? live.err : null, avg: avg,
-        value: priceEur !== null ? held * priceEur : 0, costEur: avg !== null && fx !== null ? avg * held * fx : null,
-        gainEur: avg !== null && priceEur !== null ? (price - avg) * held * fx : null };
+        err: live && live.err && !useLive ? live.err : null,
+        avgEur: avgEur, avgPaid: avgEur !== null ? fromEur(avgEur, paidCur) : null, paidCur: paidCur,
+        avg: avgEur !== null ? fromEur(avgEur, cur) : null,
+        value: value, costEur: avgEur !== null ? costEur : null,
+        gainEur: avgEur !== null && priceEur !== null ? value - costEur : null };
     });
   }
   /* What the Money Manager expenses under Investimenti › Azioni add up to */

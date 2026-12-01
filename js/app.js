@@ -1336,23 +1336,26 @@
       else h += '<p>Per il prezzo in tempo reale serve la chiave gratuita di Finnhub: <button type="button" class="linkbtn" data-w="setup-stocks">aggiungila in Impostazioni</button>. Senza, scrivi tu ticker e nome e poi il prezzo a mano.</p>';
       h += '<div class="stk-grid3 stk-id"><label class="field-l" for="stkSym">Ticker<input type="text" id="stkSym" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AAPL"></label>' +
         '<label class="field-l" for="stkName">Nome<input type="text" id="stkName" autocomplete="off" placeholder="Apple"></label>' +
-        '<label class="field-l" for="stkCur">Valuta<select class="field" id="stkCur"><option value="USD">$</option><option value="EUR">€</option></select></label></div>' +
+        '<label class="field-l" for="stkCur">Quotata in<select class="field" id="stkCur"><option value="USD">$</option><option value="EUR">€</option></select></label></div>' +
         '<p class="rule-sub">Primo acquisto</p>';
     } else {
       var all = D.st, S = all.filter(function (x) { return x.id === f.id; })[0] || all[0];
-      h += '<h3 class="h">' + (f.sell ? "Vendita" : "Nuovo acquisto") + "</h3>";
+      h += '<h3 class="h">' + stkTitle(f) + "</h3>";
       if (!f.fixed && all.length > 1) h += '<label class="field-l" for="stkWhich">Azione<select class="field" id="stkWhich">' + all.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x === S ? " selected" : "") + ">" + esc(x.name) + " · " + esc(x.sym) + "</option>"; }).join("") + "</select></label>";
       else h += '<p class="stk-which"><b>' + esc(S.name) + "</b> · " + esc(S.sym) + " · ora " + nAz(S.qty) + '</p><input type="hidden" id="stkWhich" value="' + esc(S.id) + '">';
       h += '<div class="seg stk-kind" role="group" aria-label="Tipo"><button type="button" data-w="stk-kind:buy" aria-pressed="' + !f.sell + '">Acquisto</button><button type="button" data-w="stk-kind:sell" aria-pressed="' + !!f.sell + '">Vendita</button></div>';
     }
-    h += dateF + '<div class="stk-grid3 stk-two">' +
+    var pc = f.pcur || wSet().stkPCur || "EUR";
+    h += dateF + '<div class="stk-grid3 stk-price">' +
       '<label class="field-l" for="stkQty">Azioni<input type="text" inputmode="decimal" id="stkQty" placeholder="0" autocomplete="off"></label>' +
-      '<label class="field-l" for="stkPrice">Prezzo per azione<input type="text" inputmode="decimal" id="stkPrice" placeholder="facoltativo" autocomplete="off"></label></div>' +
-      '<p class="small">Il prezzo pagato serve per il guadagno. Quanto hai speso in euro lo vedi comunque dalle spese in Money Manager (Investimenti › Azioni).</p>' +
+      '<label class="field-l" for="stkPrice">Prezzo per azione<input type="text" inputmode="decimal" id="stkPrice" placeholder="facoltativo" autocomplete="off"></label>' +
+      '<label class="field-l" for="stkPCur">In<select class="field" id="stkPCur"><option value="EUR"' + (pc === "EUR" ? " selected" : "") + '>€</option><option value="USD"' + (pc === "USD" ? " selected" : "") + ">$</option></select></label></div>" +
+      '<p class="small">Scrivi il prezzo nella valuta che preferisci: se è in euro conto quello che hai pagato davvero, se è in dollari lo converto con il cambio di oggi. Serve per il guadagno.</p>' +
       (W.sErr ? '<p class="warn-text">' + esc(W.sErr) + "</p>" : "") +
       '<div class="btnrow"><button type="button" class="btn small primary" data-w="stk-save">Salva</button><button type="button" class="btn small" data-w="stk-cancel">Annulla</button></div></div>';
     return h;
   }
+  function stkTitle(f) { return f.edit ? (f.sell ? "Modifica vendita" : "Modifica acquisto") : f.sell ? "Vendita" : "Nuovo acquisto"; }
   function stocksBlock(D, w) {
     var list = D.st, key = fhKey(), h = '<div id="wAzioni" class="block-anchor"></div><div class="block"><div class="block-head"><h2 class="h">Azioni</h2>';
     if (!W.sf) h += '<span class="btnrow">' + (list.length ? '<button type="button" class="btn small primary" data-w="stk-buy">Nuovo acquisto</button>' : "") + '<button type="button" class="btn small' + (list.length ? "" : " primary") + '" data-w="stk-new">Nuova azione</button></span>';
@@ -1373,7 +1376,7 @@
         '<span class="pf-r"><b>' + (s.priceEur !== null ? wm2(s.value) : "—") + "</b><small" + (gain !== null ? ' class="' + (gain >= 0 ? "pos" : "neg") + '">' + (gain >= 0 ? "+" : "") + wm2(gain) : ">" + (D.total > 0 && s.value > 0 ? share(s.value / D.total) : "")) + "</small></span>" + CHEV;
       var det = '<div class="pf-det-h"><span>Ticker <b>' + esc(s.sym) + "</b></span>" + (s.price !== null ? "<span>Prezzo <b>" + stkPx(s.price, s.cur) + "</b> " + (s.live ? "· " + esc(when(s.priceAt)) : "· scritto a mano " + esc(when(s.priceAt))) + "</span>" : "") + "</div>";
       det += '<div class="w-calc"><div><span>Azioni</span><b>' + qty(s.qty) + "</b></div>" +
-        (s.avg !== null ? "<div><span>Prezzo medio pagato</span><b>" + stkPx(s.avg, s.cur) + "</b></div><div><span>Pagate</span><b>" + wm2(s.costEur || 0) + "</b></div>" : "") +
+        (s.avgPaid !== null ? "<div><span>Prezzo medio pagato</span><b>" + stkPx(s.avgPaid, s.paidCur) + (s.paidCur !== s.cur && s.avg !== null ? ' <small class="muted">≈ ' + stkPx(s.avg, s.cur) + "</small>" : "") + "</b></div><div><span>Pagate</span><b>" + wm2(s.costEur || 0) + "</b></div>" : "") +
         '<div class="tot"><span>Valore di oggi</span><b>' + (s.priceEur !== null ? wm2(s.value) : "—") + "</b></div>" +
         (gain !== null ? '<div><span>Guadagno</span><b class="' + (gain >= 0 ? "pos" : "neg") + '">' + (gain >= 0 ? "+" : "") + wm2(gain) + (gpct !== null ? " · " + pctTxt(gpct) : "") + "</b></div>" : "") + "</div>";
       if (s.err === "access") det += '<p class="pf-det-n">Il piano gratuito di Finnhub dà il prezzo solo delle azioni americane: scrivi tu il prezzo qui sotto.</p>';
@@ -1381,8 +1384,9 @@
       if (!s.live) det += '<label class="field-l stk-man" for="stm-' + esc(s.id) + '">Prezzo a mano (' + (s.cur === "EUR" ? "€" : s.cur === "USD" ? "$" : esc(s.cur)) + ')<input type="text" inputmode="decimal" id="stm-' + esc(s.id) + '" data-stkman="' + esc(s.id) + '" value="' + (s.price !== null ? esc(String(s.price).replace(".", ",")) : "") + '" placeholder="0,00" autocomplete="off"></label>';
       if (s.buys.length) det += '<p class="w-sub">Acquisti e vendite</p>' + s.buys.slice().reverse().map(function (b) {
         var q = +b.qty;
-        return '<div class="w-ro"><span>' + esc(longDate(b.date)) + "<small>" + (q >= 0 ? "Comprate " : "Vendute ") + qty(Math.abs(q)) + (+b.price > 0 ? " a " + stkPx(+b.price, s.cur) : "") + "</small></span>" +
-          '<button type="button" class="btn small" data-w="stk-bdel:' + esc(s.id) + ":" + esc(b.id) + '" aria-label="Elimina l\'operazione del ' + esc(longDate(b.date)) + '">Elimina</button></div>';
+        return '<div class="w-ro"><span>' + esc(longDate(b.date)) + "<small>" + (q >= 0 ? "Comprate " : "Vendute ") + qty(Math.abs(q)) + (+b.price > 0 ? " a " + stkPx(+b.price, String(b.pcur || s.cur).toUpperCase()) : "") + "</small></span>" +
+          '<span class="btnrow"><button type="button" class="btn small" data-w="stk-bedit:' + esc(s.id) + ":" + esc(b.id) + '" aria-label="Modifica l\'operazione del ' + esc(longDate(b.date)) + '">Modifica</button>' +
+          '<button type="button" class="btn small" data-w="stk-bdel:' + esc(s.id) + ":" + esc(b.id) + '" aria-label="Elimina l\'operazione del ' + esc(longDate(b.date)) + '">Elimina</button></span></div>';
       }).join("");
       det += '<div class="btnrow" style="margin-top:10px"><button type="button" class="btn small primary" data-w="stk-buy:' + esc(s.id) + '">Acquisto</button><button type="button" class="btn small" data-w="stk-sell:' + esc(s.id) + '"' + (s.qty > 0 ? "" : " disabled") + ">Vendita</button>" +
         '<button type="button" class="btn small" data-w="stk-del:' + esc(s.id) + '">' + (W.sDel === s.id ? "Tocca ancora per togliere" : "Togli dalla lista") + "</button></div>";
@@ -1394,7 +1398,12 @@
       STK.err ? esc(STK_ERR[STK.err] || STK_ERR.http) : "Prezzi in tempo reale da Finnhub, aggiornati ogni minuto mentre questa pagina è aperta" + (lastAt ? " · ultimo " + esc(when(lastAt)) : "") + ".") + "</p>";
     return h + "</div>";
   }
-  function stkOpenForm(f) { W.sf = f; W.sErr = null; W.sMsg = null; W.sDel = null; STK.results = null; renderWealth(); var a = $("wAzioni"); if (a) a.scrollIntoView({ block: "start" }); var fi = $(f.mode === "new" ? (fhKey() ? "stkQ" : "stkSym") : "stkQty"); if (fi) fi.focus(); }
+  function stkOpenForm(f) {
+    W.sf = f; W.sErr = null; W.sMsg = null; W.sDel = null; STK.results = null; renderWealth();
+    if (f.pre) Object.keys(f.pre).forEach(function (id) { if ($(id)) $(id).value = f.pre[id]; });
+    var a = $("wAzioni"); if (a) a.scrollIntoView({ block: "start" });
+    var fi = $(f.mode === "new" ? (fhKey() ? "stkQ" : "stkSym") : "stkQty"); if (fi && !f.edit) fi.focus();
+  }
   function stkSearch() {
     var q = val("stkQ"), box = $("stkRes"); if (!q || !box) return;
     box.innerHTML = '<p class="small">Cerco…</p>';
@@ -1411,10 +1420,11 @@
   function stkSaveForm() {
     var f = W.sf, list = stkList(), n = parseQty(val("stkQty")), pRaw = val("stkPrice"), pr = pRaw ? parseQty(pRaw) : null, d = /^\d{4}-\d{2}-\d{2}$/.test(val("stkDate")) ? val("stkDate") : today();
     blurField();
-    var fail = function (m) { W.sErr = m; W.sf.date = d; var keep = {}; ["stkSym", "stkName", "stkCur", "stkQty", "stkPrice", "stkWhich"].forEach(function (id) { if ($(id)) keep[id] = $(id).value; }); renderWealth(); Object.keys(keep).forEach(function (id) { if ($(id)) $(id).value = keep[id]; }); };
+    var fail = function (m) { W.sErr = m; W.sf.date = d; var keep = {}; ["stkSym", "stkName", "stkCur", "stkQty", "stkPrice", "stkPCur", "stkWhich"].forEach(function (id) { if ($(id)) keep[id] = $(id).value; }); renderWealth(); Object.keys(keep).forEach(function (id) { if ($(id)) $(id).value = keep[id]; }); };
     if (n === null || n <= 0) return fail("Scrivi quante azioni, con un numero più grande di zero.");
     if (pRaw && (pr === null || pr <= 0)) return fail("Il prezzo per azione non è un numero valido.");
-    var now = new Date().toISOString(), buy = { id: stkId("o"), date: d, qty: f.sell ? -n : n, price: pr || null, at: now }, name;
+    var pcur = val("stkPCur") === "USD" ? "USD" : "EUR";
+    var now = new Date().toISOString(), buy = { id: f.edit || stkId("o"), date: d, qty: f.sell ? -n : n, price: pr || null, pcur: pcur, at: f.at || now }, name;
     if (f.mode === "new") {
       var sym = val("stkSym").toUpperCase().replace(/\s+/g, "");
       if (!sym) return fail("Scrivi il ticker dell'azione, per esempio AAPL.");
@@ -1424,13 +1434,14 @@
       else list.push({ id: stkId("s"), sym: sym, name: name, cur: cur, buys: [buy], added: now });
     } else {
       var id = val("stkWhich"), S = list.filter(function (x) { return x.id === id; })[0]; if (!S) return fail("Scegli l'azione.");
-      var held = (PF.stocks([S], {}, 1)[0] || {}).qty || 0;
+      var others = (S.buys || []).filter(function (o) { return o.id !== f.edit; });
+      var held = (PF.stocks([Object.assign({}, S, { buys: others })], {}, 1)[0] || {}).qty || 0;
       if (f.sell && n > held + 1e-9) return fail("Ne hai solo " + nAz(held) + ".");
-      list = list.map(function (x) { return x.id === id ? Object.assign({}, x, { buys: (x.buys || []).concat([buy]) }) : x; });
+      list = list.map(function (x) { return x.id === id ? Object.assign({}, x, { buys: others.concat([buy]) }) : x; });
       name = S.name;
     }
-    stkSave(list);
-    W.sf = null; W.sErr = null; W.sMsg = (f.sell ? "Vendita salvata: " : "Acquisto salvato: ") + nAz(n) + " di " + name + (pr ? " a " + stkPx(pr, f.mode === "new" ? cur : (S.cur || "USD")) : "") + ".";
+    saveWealth({ stocks: list, stkPCur: pcur });
+    W.sf = null; W.sErr = null; W.sMsg = (f.edit ? (f.sell ? "Vendita aggiornata: " : "Acquisto aggiornato: ") : f.sell ? "Vendita salvata: " : "Acquisto salvato: ") + nAz(n) + " di " + name + (pr ? " a " + stkPx(pr, pcur) : "") + ".";
     renderWealth(); refreshStocks(true);
   }
   function setManualPrice(id, v) {
@@ -1447,7 +1458,7 @@
     else if (cmd === "stk-kind") {
       W.sf.sell = p[1] === "sell";
       document.querySelectorAll(".stk-kind button").forEach(function (x) { x.setAttribute("aria-pressed", String(x.dataset.w === k)); });
-      var h3 = document.querySelector(".stk-form h3"); if (h3) h3.textContent = W.sf.sell ? "Vendita" : "Nuovo acquisto";
+      var h3 = document.querySelector(".stk-form h3"); if (h3) h3.textContent = stkTitle(W.sf);
     }
     else if (cmd === "stk-cancel") { blurField(); W.sf = null; W.sErr = null; renderWealth(); }
     else if (cmd === "stk-save") stkSaveForm();
@@ -1462,6 +1473,12 @@
       if (W.sDel !== p[1]) { W.sDel = p[1]; renderWealth(); return; }
       W.sDel = null; delete OPEN["w:s:" + p[1]];
       stkSave(stkList().filter(function (x) { return x.id !== p[1]; })); W.sMsg = null; renderWealth();
+    }
+    else if (cmd === "stk-bedit") {
+      var S = stkList().filter(function (x) { return x.id === p[1]; })[0], o = S && (S.buys || []).filter(function (x) { return x.id === p[2]; })[0]; if (!o) return;
+      var num = function (v) { return String(Math.round(v * 1e6) / 1e6).replace(".", ","); };
+      stkOpenForm({ mode: "buy", id: S.id, fixed: true, edit: o.id, at: o.at, sell: +o.qty < 0, date: o.date, pcur: String(o.pcur || S.cur || "USD").toUpperCase(),
+        pre: { stkQty: num(Math.abs(+o.qty)), stkPrice: +o.price > 0 ? num(+o.price) : "" } });
     }
     else if (cmd === "stk-bdel") {
       stkSave(stkList().map(function (x) { return x.id === p[1] ? Object.assign({}, x, { buys: (x.buys || []).filter(function (o) { return o.id !== p[2]; }) }) : x; }));
